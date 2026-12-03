@@ -23,6 +23,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import {
@@ -240,6 +241,9 @@ export function SettingsVoiceRouteScreen() {
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const ready = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
+  const directAudioInput = AsyncResult.isSuccess(preferencesResult)
+    ? preferencesResult.value.directAudioInput !== false
+    : true;
   const entries = deviceMicrophoneOrder(
     AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value.microphones : undefined,
   );
@@ -293,6 +297,16 @@ export function SettingsVoiceRouteScreen() {
         contentContainerClassName="gap-3 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        <SettingsSection title={gt`Native audio input`}>
+          <ListToggleRow
+            label={gt`Send audio directly to model`}
+            description={gt`Skip transcription and attach voice recordings directly when the selected provider accepts audio input.`}
+            value={directAudioInput}
+            onValueChange={(value) => {
+              void savePreferences({ directAudioInput: value });
+            }}
+          />
+        </SettingsSection>
         <SettingsSection title={gt`Transcribe on`}>
           <ListChoiceRow
             label={gt`This device`}

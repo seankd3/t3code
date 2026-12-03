@@ -268,6 +268,7 @@ describe("acpRegistrySnapshotReadiness", () => {
           models: [{ id: "probe-model", name: "Probe model", description: null }],
           currentModelId: "probe-model",
           configOptions: [],
+          supportsAudioInput: true,
           sessionManagement: {
             canList: true,
             canLoad: true,
@@ -281,6 +282,7 @@ describe("acpRegistrySnapshotReadiness", () => {
         skills: [],
       },
     });
+    expect(provider.supportsAudioInput).toBe(true);
 
     expect(
       applyAcpRegistryLiveConfiguration(

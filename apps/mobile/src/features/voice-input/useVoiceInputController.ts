@@ -20,6 +20,7 @@ export function useVoiceInputController(input: {
   readonly hidden?: boolean;
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onChangeSelection: (selection: ComposerEditorSelection) => void;
+  readonly onAttachAudio?: ((uri: string) => Promise<void>) | undefined;
 }) {
   const global = useGlobalVoiceInput();
   const { session } = global;
@@ -59,13 +60,16 @@ export function useVoiceInputController(input: {
         },
         captured.selection,
       ),
+      ...(captured.onAttachAudio ? { attachAudio: captured.onAttachAudio } : {}),
       label: captured.label,
     });
   }, [session]);
   const state = global.ownerKey === input.ownerKey ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
   return {
-    isAvailable: global.isAvailable && (!global.isBusy || global.ownerKey === input.ownerKey),
+    isAvailable:
+      (global.isAvailable || input.onAttachAudio !== undefined) &&
+      (!global.isBusy || global.ownerKey === input.ownerKey),
     state,
     audioLevels: global.audioLevels,
     elapsedSeconds: global.elapsedSeconds,

@@ -1,4 +1,8 @@
-import { cloudSpeechLanguages, effectiveSpeechLanguage } from "@t3tools/shared/speech";
+import {
+  cloudSpeechLanguages,
+  effectiveSpeechLanguage,
+  encodePcm16Wav,
+} from "@t3tools/shared/speech";
 import {
   requireCloudSpeechKey,
   transcribeCloudPcm,
@@ -215,4 +219,38 @@ export function createAppleSpeechVoiceInputPlatform(input: {
       },
     };
   });
+}
+
+/** Records microphone PCM and attaches a WAV file directly to the composer for audio-capable models. */
+export function createDirectAudioBrowserVoiceInputPlatform(input: {
+  readonly getMicrophoneId: () => string | Promise<string>;
+  readonly onLevel: (level: number) => void;
+  readonly onDurationLimit: () => void;
+  readonly onError: (message: string, code?: VoiceInputErrorCode) => void;
+  readonly onAttachAudio: (file: File) => void | Promise<void>;
+}) {
+  return createBrowserPcmCapture(
+    input,
+    async () => ({
+      locale: "auto",
+      transcribe: async () => "",
+      attachAudio: async (uri, { signal }) => {
+        const response = await fetch(uri, { signal });
+        const buffer = await response.arrayBuffer();
+        throwIfVoiceTranscriptionAborted(signal);
+        const samples = new Float32Array(buffer);
+        if (samples.length === 0) {
+          throw new VoiceTranscriptionError({
+            code: "transcription-failed",
+            message: m(msg("No audio was recorded.")),
+          });
+        }
+        const wav = encodePcm16Wav(samples, 16_000);
+        const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
+        const file = new File([wav], `voice-note-${stamp}.wav`, { type: "audio/wav" });
+        await input.onAttachAudio(file);
+      },
+    }),
+    { directAudio: true },
+  );
 }

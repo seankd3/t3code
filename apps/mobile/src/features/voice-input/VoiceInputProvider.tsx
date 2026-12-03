@@ -20,6 +20,7 @@ import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
+  throwIfVoiceTranscriptionAborted,
   voiceInputBlocksSubmission,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
@@ -91,7 +92,8 @@ export const voiceInputAtom = Atom.make((get) => {
     void session.controller.appMovedToBackground();
   });
   const recorder = createLazyVoiceRecorder({
-    getDestination: () => (registry.get(voiceRouteAtom) === null ? "local" : "environment"),
+    getDestination: () =>
+      session.currentAttachAudio || registry.get(voiceRouteAtom) !== null ? "environment" : "local",
     create: (destination) =>
       destination === "local"
         ? createVoiceRecorder(VOICE_RECORDING_OPTIONS)
@@ -121,6 +123,19 @@ export const voiceInputAtom = Atom.make((get) => {
   const session: VoiceInputSession = new VoiceInputSession({
     recorder,
     getTranscriber: () => {
+      const attachAudio = session.currentAttachAudio;
+      if (attachAudio) {
+        return {
+          prepare: async () => ({
+            locale: "auto",
+            transcribe: async () => "",
+            attachAudio: async (uri, { signal }) => {
+              throwIfVoiceTranscriptionAborted(signal);
+              await attachAudio(uri);
+            },
+          }),
+        };
+      }
       const route = registry.get(voiceRouteAtom);
       if (route) return route.transcriber;
       const transcriber = registry.get(localVoiceTranscriberAtom);

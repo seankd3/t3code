@@ -97,6 +97,16 @@ type HookInput = {
     text: string,
     selection: { readonly start: number; readonly end: number },
   ) => void;
+  /**
+   * When supported by the active provider and enabled in Voice settings, voice recordings are
+   * attached directly as audio files instead of running local or cloud transcription.
+   */
+  readonly directAudio?:
+    | {
+        readonly supported: boolean;
+        readonly onAttachAudio: (file: File) => void | Promise<void>;
+      }
+    | undefined;
   /** Names the draft in the indicator shown while a recording's editor is off screen. */
   readonly label?: string | null | undefined;
   /** False while the editor stays mounted out of sight, so the indicator still shows. */
@@ -175,6 +185,8 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       ? originatingConnection
       : null;
   const clientSettings = useClientSettings();
+  const directAudioEnabled =
+    input.directAudio?.supported === true && clientSettings.speechDirectAudioInput;
   const projectId = input.projectId ?? null;
   const projectWords = useEnvironmentSettings(
     input.environmentId,
@@ -205,6 +217,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     onDevice,
     cloudProvider,
     cloudModel,
+    directAudio: directAudioEnabled,
   });
   const snapshot = useVoiceInputSessionSnapshot(session);
   const owns = snapshot.target?.ownerKey === input.ownerKey;
@@ -338,6 +351,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         if (latestRef.current.input.disabled) return;
         latestRef.current.input.commitDraft(text, selection);
       },
+      attachAudio: (file) => latestRef.current.input.directAudio?.onAttachAudio(file),
       readContext: () => (live() ? readContext() : startContext),
     };
   });
@@ -385,6 +399,14 @@ export function useEnvironmentSpeechInput(input: HookInput) {
 
   const start = useStableCallback(async () => {
     if (latestRef.current.input.disabled || (setup.open && setup.downloading)) return;
+    if (
+      latestRef.current.input.directAudio?.supported === true &&
+      latestRef.current.clientSettings.speechDirectAudioInput
+    ) {
+      if (!session || voiceInputBlocksSubmission(session.state)) return;
+      await session.start(createTarget());
+      return;
+    }
     if (!grantId) {
       if (destination.offerFirstRunSetup && latestRef.current.input.offerSetup !== false)
         await navigate({ to: "/settings/voice", hash: "voice-transcription-destination" });
@@ -513,12 +535,13 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   });
 
   const destinationReady =
-    grantId === null
+    directAudioEnabled ||
+    (grantId === null
       ? Boolean(destination.offerFirstRunSetup) && input.offerSetup !== false
       : onDevice ||
         (prepared !== null &&
           (cloudProvider !== undefined ||
-            (status?.prepared === prepared && status.value?.supported !== false)));
+            (status?.prepared === prepared && status.value?.supported !== false))));
   return {
     available:
       destinationReady &&

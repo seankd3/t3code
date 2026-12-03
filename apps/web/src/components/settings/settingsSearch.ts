@@ -679,6 +679,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("speech voice cleanup sorry scratch that fix mistake")],
   },
   {
+    id: "speech-direct-audio-input",
+    title: msg("Send audio directly to model"),
+    to: "/settings/voice",
+    searchTerms: [msg("voice speech audio attachment direct gemini native skip transcription")],
+  },
+  {
     id: "speech-silence-filtering",
     title: msg("Silence filtering"),
     to: "/settings/voice",

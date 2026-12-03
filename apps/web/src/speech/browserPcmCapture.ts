@@ -29,6 +29,7 @@ export function createBrowserPcmCapture(
     options: VoiceTranscriptionOptions,
     canStream: () => boolean,
   ) => Promise<PreparedBrowserTranscription>,
+  captureOptions?: { readonly directAudio?: boolean },
 ) {
   let stream: MediaStream | undefined;
   let recordingUri: string | null = null;
@@ -225,6 +226,14 @@ export function createBrowserPcmCapture(
           get streaming() {
             return streaming;
           },
+          ...(captureOptions?.directAudio
+            ? {
+                async attachAudio(uri: string, transcriptionOptions: VoiceTranscriptionOptions) {
+                  const prepared = await pending;
+                  await prepared.attachAudio?.(uri, transcriptionOptions);
+                },
+              }
+            : {}),
           async transcribe(uri, transcriptionOptions) {
             const prepared = await pending;
             return prepared.transcribe(uri, transcriptionOptions);

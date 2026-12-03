@@ -29,6 +29,7 @@ import { chooseRecordingMicrophone } from "./browserMicrophones";
 import {
   createAppleSpeechVoiceInputPlatform,
   createBrowserVoiceInputPlatform,
+  createDirectAudioBrowserVoiceInputPlatform,
 } from "./browserVoiceInput";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, readCleanupGrant } from "./voiceConsent";
@@ -63,6 +64,7 @@ export type VoiceInputTarget = {
   readonly open: (() => void) | null;
   readonly readDraft: () => DraftInput | null;
   readonly commitDraft: (text: string, selection: DraftInput["selection"]) => void;
+  readonly attachAudio?: (file: File) => void | Promise<void>;
   readonly readContext: () => VoiceRecordingContext;
 };
 
@@ -84,6 +86,7 @@ type SessionKey = {
   readonly grantId: string;
   readonly cloudProvider: CloudSpeechProvider | undefined;
   readonly cloudModel: CloudSpeechModelId | undefined;
+  readonly directAudio: boolean;
 };
 
 const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
@@ -180,17 +183,29 @@ export class VoiceInputSession {
         if (!this.disposed) void this.controller.interruptRecording(message, null, code);
       },
     };
-    const platform = key.prepared
-      ? createBrowserVoiceInputPlatform({
+    const platform = key.directAudio
+      ? createDirectAudioBrowserVoiceInputPlatform({
           ...platformInput,
-          prepared: key.prepared,
-          cloudProvider: key.cloudProvider,
-          cloudModel: key.cloudModel,
-          onText: (preview) => {
-            if (!this.disposed) this.publishActivity({ ...this.activity, preview });
+          onAttachAudio: async (file) => {
+            const target = this.target;
+            if (!target?.attachAudio) return;
+            await target.attachAudio(file);
+            if (this.pendingSubmission?.ownerKey === target.ownerKey) {
+              this.pendingSubmission.text = target.readDraft()?.text ?? "";
+            }
           },
         })
-      : createAppleSpeechVoiceInputPlatform(platformInput);
+      : key.prepared
+        ? createBrowserVoiceInputPlatform({
+            ...platformInput,
+            prepared: key.prepared,
+            cloudProvider: key.cloudProvider,
+            cloudModel: key.cloudModel,
+            onText: (preview) => {
+              if (!this.disposed) this.publishActivity({ ...this.activity, preview });
+            },
+          })
+        : createAppleSpeechVoiceInputPlatform(platformInput);
     const postProcess: NonNullable<VoiceInputControllerDependencies["postProcess"]> = (
       transcript,
       options,
@@ -389,7 +404,8 @@ function sameKey(session: VoiceInputSession, key: SessionKey): boolean {
     session.key.prepared === key.prepared &&
     session.key.grantId === key.grantId &&
     session.key.cloudProvider === key.cloudProvider &&
-    session.key.cloudModel === key.cloudModel
+    session.key.cloudModel === key.cloudModel &&
+    session.key.directAudio === key.directAudio
   );
 }
 
@@ -430,17 +446,23 @@ export function useRetainedVoiceInputSession(input: {
   readonly onDevice?: boolean | undefined;
   readonly cloudProvider?: CloudSpeechProvider | undefined;
   readonly cloudModel?: CloudSpeechModelId | undefined;
+  readonly directAudio?: boolean | undefined;
 }): VoiceInputSession | null {
-  const { grantId, cloudProvider, cloudModel } = input;
-  const prepared = input.onDevice ? null : input.prepared;
-  const ready = (input.onDevice === true || prepared !== null) && grantId !== null;
+  const directAudio = input.directAudio === true;
+  const grantId = directAudio ? "__direct-audio__" : input.grantId;
+  const cloudProvider = directAudio ? undefined : input.cloudProvider;
+  const cloudModel = directAudio ? undefined : input.cloudModel;
+  const prepared = directAudio || input.onDevice ? null : input.prepared;
+  const ready = directAudio || ((input.onDevice === true || prepared !== null) && grantId !== null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retains the shared recording session for this destination while mounted
   useEffect(() => {
     if (!ready || !grantId || typeof navigator === "undefined") return;
-    return retainVoiceInputSession({ prepared, grantId, cloudProvider, cloudModel });
-  }, [ready, prepared, grantId, cloudProvider, cloudModel]);
+    return retainVoiceInputSession({ prepared, grantId, cloudProvider, cloudModel, directAudio });
+  }, [ready, prepared, grantId, cloudProvider, cloudModel, directAudio]);
   return useSyncExternalStore(subscribeRegistry, () =>
-    ready && grantId ? findSession({ prepared, grantId, cloudProvider, cloudModel }) : null,
+    ready && grantId
+      ? findSession({ prepared, grantId, cloudProvider, cloudModel, directAudio })
+      : null,
   );
 }
 

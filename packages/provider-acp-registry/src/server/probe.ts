@@ -356,6 +356,9 @@ export function acpRegistryProbeResult(
       ? { agentVersion: boundedText(started.initializeResult.agentInfo.version, MAX_ID_LENGTH) }
       : {}),
     authMethods: normalizeAcpRegistryAuthMethods(started.initializeResult.authMethods, spawn),
+    ...(started.initializeResult.agentCapabilities?.promptCapabilities?.audio === true
+      ? { supportsAudioInput: true }
+      : {}),
     sessionManagement: {
       canList: started.initializeResult.agentCapabilities?.sessionCapabilities?.list != null,
       canLoad: started.initializeResult.agentCapabilities?.loadSession === true,

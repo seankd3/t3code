@@ -9565,6 +9565,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           negotiatedImage:
             started.initializeResult.agentCapabilities?.promptCapabilities?.image === true,
         });
+        const supportsAudioPrompts =
+          started.initializeResult.agentCapabilities?.promptCapabilities?.audio === true;
 
         const activateSession = Effect.fnUntraced(function* (
           sessionId: string,
@@ -10625,14 +10627,82 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           return blocks;
         });
 
+        const ACP_AUDIO_MIME_TYPES = new Set([
+          "audio/aac",
+          "audio/flac",
+          "audio/mp3",
+          "audio/mpeg",
+          "audio/mp4",
+          "audio/m4a",
+          "audio/x-m4a",
+          "audio/ogg",
+          "audio/wav",
+          "audio/x-wav",
+          "audio/webm",
+        ]);
+        const ACP_MAX_AUDIO_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+
+        const audioAttachmentBlocks = Effect.fnUntraced(function* (
+          attachments: ReadonlyArray<ChatAttachment>,
+        ) {
+          const blocks: Array<EffectAcpSchema.ContentBlock> = [];
+          for (const attachment of attachments) {
+            if (attachment.type !== "file") continue;
+            const mimeType = attachment.mimeType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+            if (!ACP_AUDIO_MIME_TYPES.has(mimeType)) continue;
+            const path = host.resolveAttachmentPath(attachment);
+            if (path === null) {
+              return yield* new ProviderAdapter.ProviderAdapterProtocolError({
+                driver,
+                detail: `Invalid attachment id '${attachment.id}'`,
+              });
+            }
+            const info = yield* fileSystem.stat(path).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver,
+                    detail: `Failed to read attachment '${attachment.id}'`,
+                    reason: "attachment_unreadable",
+                    payload: cause,
+                  }),
+              ),
+            );
+            if (info.type !== "File" || Number(info.size) > ACP_MAX_AUDIO_ATTACHMENT_BYTES) {
+              continue;
+            }
+            const bytes = yield* fileSystem.readFile(path).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver,
+                    detail: `Failed to read attachment '${attachment.id}'`,
+                    reason: "attachment_unreadable",
+                    payload: cause,
+                  }),
+              ),
+            );
+            if (bytes.length > ACP_MAX_AUDIO_ATTACHMENT_BYTES) continue;
+            blocks.push({
+              type: "audio",
+              data: Buffer.from(bytes).toString("base64"),
+              mimeType,
+            });
+          }
+          return blocks;
+        });
+
         const promptAttachmentBlocks = Effect.fnUntraced(function* (
           messageText: string,
           attachments: ReadonlyArray<ChatAttachment>,
         ) {
-          // Without image prompts the saved path already in the message text is how the agent
-          // reaches the image; a flavor's own builder checks the capabilities it is handed.
+          // Without image or audio prompts the saved path already in the message text is how the
+          // agent reaches the file; a flavor's own builder checks the capabilities it is handed.
           if (!flavor.buildAttachmentPrompt) {
-            return supportsImagePrompts ? yield* imageAttachmentBlocks(attachments) : [];
+            return [
+              ...(supportsImagePrompts ? yield* imageAttachmentBlocks(attachments) : []),
+              ...(supportsAudioPrompts ? yield* audioAttachmentBlocks(attachments) : []),
+            ];
           }
           const setup = yield* Ref.get(activeSessionSetup);
           return yield* flavor

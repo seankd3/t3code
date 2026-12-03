@@ -601,6 +601,22 @@ export class VoiceInputController {
 
       const signal = this.transcriptionAbortController.signal;
       const capturedDraft = this.capturedDraft;
+      if (transcription.attachAudio) {
+        try {
+          await runTranscriptionOperation(() =>
+            transcription.attachAudio!(recordingUri!, { signal }),
+          );
+        } catch (error) {
+          if (this.isCurrent(operationToken)) {
+            this.setFailure(transcriptionFailure(error, this.resolve), "retry");
+          }
+          return;
+        }
+        if (this.isCurrent(operationToken)) {
+          this.setState(IDLE_STATE);
+        }
+        return;
+      }
       let transcript: string;
       try {
         const live = this.liveTranscription ? await this.liveTranscription : null;

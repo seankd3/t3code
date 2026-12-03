@@ -52,6 +52,20 @@ export interface DraftComposerFileAttachment {
   readonly uploadEnvironmentId?: EnvironmentId;
 }
 
+export async function createRecordedAudioComposerAttachment(input: {
+  readonly uri: string;
+  readonly maxBytes: number;
+}): Promise<DraftComposerFileAttachment> {
+  const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
+  return createComposerFileAttachment({
+    uri: input.uri,
+    name: `voice-note-${stamp}.m4a`,
+    mimeType: "audio/mp4",
+    sizeBytes: null,
+    maxBytes: clampFileAttachmentUploadBytes(input.maxBytes),
+  });
+}
+
 export async function createPastedTextComposerAttachment(input: {
   readonly text: string;
   readonly name: string;

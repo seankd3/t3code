@@ -45,6 +45,8 @@ import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
+  appendComposerDraftAttachments,
+  captureComposerDraftInsertion,
   getComposerDraftSnapshot,
   setComposerDraftText,
   composerContextImportsAtom,
@@ -52,6 +54,7 @@ import {
   useComposerDraft,
   useComposerDraftResetGeneration,
 } from "../../state/use-composer-drafts";
+import { mobilePreferencesAtom } from "../../state/preferences";
 import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
 import { useProject, useProjects, useVisibleThreadShells } from "../../state/entities";
@@ -87,6 +90,8 @@ import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import {
   composerStripAttachments,
+  createRecordedAudioComposerAttachment,
+  removePersistedComposerAttachmentFile,
   type DraftComposerFileAttachment,
 } from "../../lib/composerImages";
 import { composerAttachmentUploadKey } from "../../lib/composerAttachmentUploadQueue";
@@ -463,6 +468,41 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
     offersSideChat: props.offersSideChat === true,
   });
+  const preferencesResult = useAtomValue(mobilePreferencesAtom);
+  const directAudioEnabled =
+    (AsyncResult.isSuccess(preferencesResult)
+      ? preferencesResult.value.directAudioInput !== false
+      : true) &&
+    (props.serverConfig?.providers.some(
+      (provider) =>
+        provider.instanceId === currentModelSelection.instanceId &&
+        provider.supportsAudioInput === true,
+    ) ??
+      false);
+  const maxAudioAttachmentBytes =
+    props.serverConfig?.environment.capabilities.fileAttachments?.maxUploadBytes;
+  const onAttachAudio =
+    directAudioEnabled && maxAudioAttachmentBytes !== undefined
+      ? async (uri: string) => {
+          const insertion = captureComposerDraftInsertion(composerDraftKey);
+          const attachment = await createRecordedAudioComposerAttachment({
+            uri,
+            maxBytes: maxAudioAttachmentBytes,
+          });
+          const rejected = appendComposerDraftAttachments(composerDraftKey, [attachment], {
+            appendReference: true,
+            skipImageReferencesWithoutText: true,
+            insertion,
+          });
+          if (rejected > 0) {
+            await removePersistedComposerAttachmentFile(attachment.fileUri);
+            Dialog.alert(
+              gt`Could not attach audio`,
+              gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`,
+            );
+          }
+        }
+      : undefined;
   const voiceInput = useVoiceInputController({
     ownerKey: composerDraftKey,
     label: props.selectedThread.title || gt`Untitled thread`,
@@ -471,6 +511,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     hidden: props.hidden,
     onChangeDraftMessage: (text) => setComposerDraftText(composerDraftKey, text),
     onChangeSelection: composerMenu.onSelectionChange,
+    onAttachAudio,
   });
   const isSubmissionLocked =
     props.interactionLocked === true || queuedEdit?.saving === true || voiceInput.blocksSubmission;
