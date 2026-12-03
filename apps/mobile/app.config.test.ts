@@ -45,3 +45,20 @@ it.each([
   ]);
   expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
 });
+
+it("keeps camera and microphone permission copy aligned across expo plugins", async () => {
+  const config = await loadConfig("production");
+  const pluginOptions = (name: string) => {
+    const entry = config.plugins?.find((plugin) => Array.isArray(plugin) && plugin[0] === name);
+    return Array.isArray(entry) ? (entry[1] as Record<string, unknown>) : undefined;
+  };
+
+  const audio = pluginOptions("expo-audio");
+  const camera = pluginOptions("expo-camera");
+  const imagePicker = pluginOptions("expo-image-picker");
+
+  expect(camera?.cameraPermission).toBeTypeOf("string");
+  expect(imagePicker?.cameraPermission).toBe(camera?.cameraPermission);
+  expect(audio?.microphonePermission).toBeTypeOf("string");
+  expect(imagePicker?.microphonePermission).toBe(audio?.microphonePermission);
+});

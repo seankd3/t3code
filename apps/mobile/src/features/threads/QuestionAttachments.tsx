@@ -8,7 +8,7 @@ import { useNativePaste } from "../../lib/useNativePaste";
 import { convertPastedImagesToAttachments } from "../../lib/composerImages";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type UserInputQuestion } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { View, type TextInputInstance } from "react-native";
+import { Linking, View, type TextInputInstance } from "react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
@@ -137,8 +137,14 @@ export function QuestionAttachments(props: {
     props.question.id,
   );
   const attachments = drafts[key]?.attachments ?? [];
-  const pick = async (kind: "media" | "files") => {
+  const pick = async (kind: "media" | "files" | "camera-photo" | "camera-video") => {
     const scope = pickerScope.current;
+    const errorTitle =
+      kind === "camera-video"
+        ? gt`Could not record video`
+        : kind === "camera-photo"
+          ? gt`Could not take photo`
+          : gt`Could not attach file`;
     const picked = await settlePromise(async () => {
       const result = await pickQuestionAttachments({
         key,
@@ -147,12 +153,23 @@ export function QuestionAttachments(props: {
         isActive: () => scope.active,
         append: (attachments) => append(key, attachments),
       });
+      if (result.openSettings && result.rejected === 0 && result.error) {
+        Dialog.confirm({
+          title: errorTitle,
+          message: result.error,
+          confirmText: gt`Open Settings`,
+          onConfirm: () => {
+            void Linking.openSettings();
+          },
+        });
+        return;
+      }
       if (result.error || result.rejected > 0)
-        Dialog.alert(gt`Could not attach file`, result.error ?? gt`Too many attachments.`);
+        Dialog.alert(errorTitle, result.error ?? gt`Too many attachments.`);
     });
     if (AsyncResult.isFailure(picked)) {
       const error = squashAtomCommandFailure(picked);
-      Dialog.alert(gt`Could not attach file`, errorDisplayMessage(error, m) ?? gt`Try again.`);
+      Dialog.alert(errorTitle, errorDisplayMessage(error, m) ?? gt`Try again.`);
     }
   };
   return (
@@ -161,7 +178,9 @@ export function QuestionAttachments(props: {
         <ComposerAttachmentButton
           disabled={props.disabled}
           supportsFiles
+          supportsVideo={capabilities?.fileAttachments?.maxUploadBytes !== undefined}
           onPickMedia={() => pick("media")}
+          onCaptureCamera={(mode) => pick(mode === "video" ? "camera-video" : "camera-photo")}
           onPickFiles={() => pick("files")}
         />
       ) : null}

@@ -1,4 +1,5 @@
 import {
+  captureComposerMedia,
   pickComposerFiles,
   pickComposerMedia,
   type DraftComposerAttachment,
@@ -83,10 +84,10 @@ interface QuestionAttachmentScope {
 export async function pickQuestionAttachments(
   input: QuestionAttachmentScope & {
     readonly key: string;
-    readonly kind: "media" | "files";
+    readonly kind: "media" | "files" | "camera-photo" | "camera-video";
     readonly maxUploadBytes?: number | undefined;
   },
-): Promise<{ error: string | null; rejected: number }> {
+): Promise<{ error: string | null; rejected: number; openSettings?: boolean }> {
   const preparation = startQuestionImagePreparation(input.key, true);
   try {
     const existingCount = getComposerDraftSnapshot(input.key).attachments.length;
@@ -98,13 +99,24 @@ export async function pickQuestionAttachments(
             maxBytes: input.maxUploadBytes,
             acceptSelection,
           })
-        : await pickComposerMedia({
-            existingCount,
-            maxVideoBytes: input.maxUploadBytes,
-            acceptSelection,
-          });
+        : input.kind === "camera-photo" || input.kind === "camera-video"
+          ? await captureComposerMedia({
+              mode: input.kind === "camera-video" ? "video" : "photo",
+              existingCount,
+              maxVideoBytes: input.maxUploadBytes,
+              acceptSelection,
+            })
+          : await pickComposerMedia({
+              existingCount,
+              maxVideoBytes: input.maxUploadBytes,
+              acceptSelection,
+            });
     const attachments = "files" in result ? result.files : result.attachments;
-    return await preparation.complete({ attachments, error: result.error }, input);
+    const completed = await preparation.complete({ attachments, error: result.error }, input);
+    return {
+      ...completed,
+      ...("openSettings" in result && result.openSettings ? { openSettings: true } : {}),
+    };
   } finally {
     preparation.finish();
   }
