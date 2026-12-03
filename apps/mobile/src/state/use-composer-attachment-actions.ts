@@ -2,17 +2,20 @@ import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg } from "gt-react-native";
 import { useRef } from "react";
+import { Linking } from "react-native";
 import { m } from "../i18n/messages";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type ServerConfig } from "@t3tools/contracts";
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
 import { nextPastedTextFileName } from "@t3tools/client-runtime/text-paste";
 import type { ComposerTextPaste } from "../components/ComposerEditor";
 import {
+  captureComposerMedia,
   convertPastedImagesToAttachments,
   createPastedTextComposerAttachment,
   pickComposerFiles,
   pickComposerMedia,
   removePersistedComposerAttachmentFile,
+  type ComposerCameraCaptureMode,
   type DraftComposerAttachment,
 } from "../lib/composerImages";
 import {
@@ -56,7 +59,12 @@ export function useComposerAttachmentActions(props: {
     const operation = startComposerDraftOperation(key);
     return work(operation.signal).finally(operation.finish);
   };
-  const report = (title: string, error: string | null | undefined, rejected: number) => {
+  const report = (
+    title: string,
+    error: string | null | undefined,
+    rejected: number,
+    openSettings?: boolean,
+  ) => {
     const problems = [
       ...(error ? [error] : []),
       ...(rejected
@@ -67,7 +75,19 @@ export function useComposerAttachmentActions(props: {
           ]
         : []),
     ];
-    if (problems.length) Dialog.alert(title, problems.join("\n\n"));
+    if (!problems.length) return;
+    if (openSettings && rejected === 0 && error) {
+      Dialog.confirm({
+        title,
+        message: error,
+        confirmText: m(msg("Open Settings")),
+        onConfirm: () => {
+          void Linking.openSettings();
+        },
+      });
+      return;
+    }
+    Dialog.alert(title, problems.join("\n\n"));
   };
   const onPickDraftMedia = async () => {
     const key = props.draftKey;
@@ -82,6 +102,24 @@ export function useComposerAttachmentActions(props: {
         m(msg("Could not attach photo or video")),
         result.error,
         await append(key, signal, result.attachments, insertion),
+      );
+    });
+  };
+  const onCaptureDraftCamera = async (mode: ComposerCameraCaptureMode) => {
+    const key = props.draftKey;
+    if (!key || props.locked) return;
+    const insertion = captureComposerDraftInsertion(key);
+    await withDraftOperation(key, async (signal) => {
+      const result = await captureComposerMedia({
+        mode,
+        existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
+        maxVideoBytes: capabilities?.fileAttachments?.maxUploadBytes,
+      });
+      report(
+        mode === "video" ? m(msg("Could not record video")) : m(msg("Could not take photo")),
+        result.error,
+        await append(key, signal, result.attachments, insertion),
+        result.openSettings,
       );
     });
   };
@@ -162,5 +200,11 @@ export function useComposerAttachmentActions(props: {
       }
     });
   };
-  return { onPickDraftMedia, onPickDraftFiles, onNativePasteImages, onNativePasteText };
+  return {
+    onPickDraftMedia,
+    onCaptureDraftCamera,
+    onPickDraftFiles,
+    onNativePasteImages,
+    onNativePasteText,
+  };
 }

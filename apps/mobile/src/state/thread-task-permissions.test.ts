@@ -231,6 +231,7 @@ vi.mock("./use-composer-drafts", async () => {
 vi.mock("../lib/composerImages", () => ({
   isFileBackedComposerAttachment: (attachment: { readonly fileUri?: string }) =>
     attachment.fileUri !== undefined,
+  captureComposerMedia: vi.fn(),
   convertPastedImagesToAttachments: vi.fn(),
   pickComposerFiles: vi.fn(),
   pickComposerMedia: vi.fn(),

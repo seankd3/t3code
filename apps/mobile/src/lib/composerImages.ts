@@ -407,12 +407,195 @@ export async function pickComposerFiles(input: {
   return { files: attachments, error };
 }
 
-async function loadImagePicker() {
+export type ComposerCameraCaptureMode = "photo" | "video";
+
+async function loadImagePicker(source: "library" | "camera" = "library") {
   try {
     return await import("expo-image-picker");
   } catch (error) {
-    throw new Error(m(msg("The photo library is unavailable right now.")), { cause: error });
+    throw new Error(
+      source === "camera"
+        ? m(msg("The camera is unavailable right now."))
+        : m(msg("The photo library is unavailable right now.")),
+      { cause: error },
+    );
   }
+}
+
+async function isCameraHardwareUnavailable(): Promise<boolean> {
+  try {
+    const [{ Platform }, Device] = await Promise.all([
+      import("react-native"),
+      import("expo-device"),
+    ]);
+    // UIImagePickerController terminates the process on iOS simulators; Android emulators expose a virtual camera.
+    return Platform.OS === "ios" && !Device.isDevice;
+  } catch {
+    return false;
+  }
+}
+
+async function removeTemporaryFiles(uris: ReadonlyArray<string>): Promise<void> {
+  if (uris.length === 0) return;
+  try {
+    const { File } = await import("expo-file-system");
+    for (const uri of new Set(uris)) {
+      try {
+        const file = new File(uri);
+        if (file.exists) {
+          file.delete();
+        }
+      } catch {
+        // Temporary picker/camera files are best-effort cleanup.
+      }
+    }
+  } catch {
+    // Ignore cleanup errors when expo-file-system is unavailable.
+  }
+}
+
+async function processImagePickerAssets(input: {
+  readonly assets: ReadonlyArray<import("expo-image-picker").ImagePickerAsset>;
+  readonly remainingSlots: number;
+  readonly maxVideoBytes?: number;
+  readonly cleanupTemporaryFiles?: boolean;
+}): Promise<{
+  readonly attachments: ReadonlyArray<DraftComposerAttachment>;
+  readonly error: string | null;
+}> {
+  const attachments: DraftComposerAttachment[] = [];
+  let error: string | null = null;
+  const temporaryUris: string[] = [];
+
+  try {
+    for (const asset of input.assets) {
+      if (input.cleanupTemporaryFiles) {
+        temporaryUris.push(asset.uri);
+      }
+      if (attachments.length >= input.remainingSlots) {
+        error = m(
+          msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`,
+        );
+        break;
+      }
+      const mimeType = asset.mimeType?.toLowerCase();
+      if (asset.type === "video" || mimeType?.startsWith("video/")) {
+        if (input.maxVideoBytes === undefined) {
+          error = m(msg("Video attachments are unavailable here."));
+          continue;
+        }
+        try {
+          const { File } = await import("expo-file-system");
+          const file = new File(asset.uri);
+          attachments.push(
+            await createComposerFileAttachment({
+              uri: asset.uri,
+              name: asset.fileName?.trim() || file.name || "video",
+              mimeType: mimeType || file.type || "application/octet-stream",
+              sizeBytes: asset.fileSize ?? null,
+              maxBytes: clampFileAttachmentUploadBytes(input.maxVideoBytes),
+            }),
+          );
+        } catch (cause) {
+          error =
+            errorDisplayMessage(cause, m) ??
+            m(msg`Could not read '${{ name: asset.fileName ?? "video" }}'.`);
+        }
+        continue;
+      }
+      if (asset.type !== "image" && !mimeType?.startsWith("image/")) {
+        error = m(msg`Unsupported file type for '${{ name: asset.fileName ?? "image" }}'.`);
+        continue;
+      }
+
+      const name = asset.fileName?.trim() || "image";
+      // Android content streams can exceed their reported size; measure the file before loading bytes into JS.
+      let sourceBytes: number | null = null;
+      try {
+        const { File } = await import("expo-file-system");
+        sourceBytes = new File(asset.uri).size;
+      } catch {
+        sourceBytes = null;
+      }
+      // Pass through supported, under-cap originals unchanged to preserve transparency and animation.
+      const originalMimeType =
+        mimeType !== undefined &&
+        isProviderSendTurnSupportedImageMimeType(mimeType) &&
+        sourceBytes !== null &&
+        sourceBytes > 0 &&
+        sourceBytes <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES
+          ? mimeType
+          : null;
+
+      let image: { base64: string; mimeType: string; name: string; uri: string };
+      try {
+        if (originalMimeType !== null) {
+          const { File } = await import("expo-file-system");
+          const base64 = await new File(asset.uri).base64();
+          const fitted = await fitComposerImage({
+            uri: asset.uri,
+            mimeType: originalMimeType,
+            base64,
+          });
+          if (input.cleanupTemporaryFiles && fitted !== null && fitted.uri !== asset.uri) {
+            temporaryUris.push(fitted.uri);
+          }
+          image = {
+            base64: fitted?.base64 ?? base64,
+            mimeType: originalMimeType,
+            name,
+            uri: fitted?.uri ?? asset.uri,
+          };
+        } else {
+          const rendered = await renderPhoto(asset.uri);
+          if (input.cleanupTemporaryFiles && rendered.uri !== asset.uri) {
+            temporaryUris.push(rendered.uri);
+          }
+          image = {
+            base64: rendered.base64,
+            mimeType: "image/jpeg",
+            name: /\.jpe?g$/i.test(name) ? name : `${name.replace(/\.[^.]+$/, "")}.jpg`,
+            uri: rendered.uri,
+          };
+        }
+      } catch {
+        error = m(msg`Failed to read '${{ name }}'.`);
+        continue;
+      }
+
+      const sizeBytes = estimateBase64ByteSize(image.base64);
+      if (sizeBytes <= 0 || sizeBytes > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
+        error = m(msg`'${{ name }}' exceeds the 10 MB attachment limit.`);
+        continue;
+      }
+
+      try {
+        const fileUri = await persistComposerAttachmentFile(
+          image.uri,
+          image.name,
+          PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+        );
+        attachments.push(
+          await ownedComposerImageAttachment({
+            fileUri,
+            name: image.name,
+            mimeType: image.mimeType,
+          }),
+        );
+      } catch (cause) {
+        error = errorDisplayMessage(cause, m) ?? m(msg`Failed to read '${{ name }}'.`);
+      }
+    }
+  } finally {
+    if (input.cleanupTemporaryFiles) {
+      await removeTemporaryFiles(temporaryUris);
+    }
+  }
+
+  return {
+    attachments,
+    error,
+  };
 }
 
 export async function pickComposerImages(input: { readonly existingCount: number }): Promise<{
@@ -446,7 +629,7 @@ export async function pickComposerMedia(input: {
 
   let imagePicker: Awaited<ReturnType<typeof loadImagePicker>>;
   try {
-    imagePicker = await loadImagePicker();
+    imagePicker = await loadImagePicker("library");
   } catch (error) {
     return {
       attachments: [],
@@ -483,119 +666,108 @@ export async function pickComposerMedia(input: {
     };
   }
 
-  const attachments: DraftComposerAttachment[] = [];
-  let error: string | null = null;
+  return processImagePickerAssets({
+    assets: result.assets,
+    remainingSlots,
+    ...(input.maxVideoBytes !== undefined ? { maxVideoBytes: input.maxVideoBytes } : {}),
+  });
+}
 
-  for (const asset of result.assets) {
-    if (attachments.length >= remainingSlots) {
-      error = m(
-        msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`,
-      );
-      break;
-    }
-    const mimeType = asset.mimeType?.toLowerCase();
-    if (asset.type === "video" || mimeType?.startsWith("video/")) {
-      if (input.maxVideoBytes === undefined) {
-        error = m(msg("Video attachments are unavailable here."));
-        continue;
-      }
-      try {
-        const { File } = await import("expo-file-system");
-        const file = new File(asset.uri);
-        attachments.push(
-          await createComposerFileAttachment({
-            uri: asset.uri,
-            name: asset.fileName?.trim() || file.name || "video",
-            mimeType: mimeType || file.type || "application/octet-stream",
-            sizeBytes: asset.fileSize ?? null,
-            maxBytes: clampFileAttachmentUploadBytes(input.maxVideoBytes),
-          }),
-        );
-      } catch (cause) {
-        error =
-          errorDisplayMessage(cause, m) ??
-          m(msg`Could not read '${{ name: asset.fileName ?? "video" }}'.`);
-      }
-      continue;
-    }
-    if (asset.type !== "image" && !mimeType?.startsWith("image/")) {
-      error = m(msg`Unsupported file type for '${{ name: asset.fileName ?? "image" }}'.`);
-      continue;
-    }
-
-    const name = asset.fileName?.trim() || "image";
-    // Android content streams can exceed their reported size; measure the file before loading bytes into JS.
-    let sourceBytes: number | null = null;
-    try {
-      const { File } = await import("expo-file-system");
-      sourceBytes = new File(asset.uri).size;
-    } catch {
-      sourceBytes = null;
-    }
-    // Pass through supported, under-cap originals unchanged to preserve transparency and animation.
-    const originalMimeType =
-      mimeType !== undefined &&
-      isProviderSendTurnSupportedImageMimeType(mimeType) &&
-      sourceBytes !== null &&
-      sourceBytes > 0 &&
-      sourceBytes <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES
-        ? mimeType
-        : null;
-
-    let image: { base64: string; mimeType: string; name: string; uri: string };
-    try {
-      if (originalMimeType !== null) {
-        const { File } = await import("expo-file-system");
-        const base64 = await new File(asset.uri).base64();
-        const fitted = await fitComposerImage({
-          uri: asset.uri,
-          mimeType: originalMimeType,
-          base64,
-        });
-        image = {
-          base64: fitted?.base64 ?? base64,
-          mimeType: originalMimeType,
-          name,
-          uri: fitted?.uri ?? asset.uri,
-        };
-      } else {
-        const rendered = await renderPhoto(asset.uri);
-        image = {
-          base64: rendered.base64,
-          mimeType: "image/jpeg",
-          name: /\.jpe?g$/i.test(name) ? name : `${name.replace(/\.[^.]+$/, "")}.jpg`,
-          uri: rendered.uri,
-        };
-      }
-    } catch {
-      error = m(msg`Failed to read '${{ name }}'.`);
-      continue;
-    }
-
-    const sizeBytes = estimateBase64ByteSize(image.base64);
-    if (sizeBytes <= 0 || sizeBytes > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
-      error = m(msg`'${{ name }}' exceeds the 10 MB attachment limit.`);
-      continue;
-    }
-
-    try {
-      const fileUri = await persistComposerAttachmentFile(
-        image.uri,
-        image.name,
-        PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-      );
-      attachments.push(
-        await ownedComposerImageAttachment({ fileUri, name: image.name, mimeType: image.mimeType }),
-      );
-    } catch (cause) {
-      error = errorDisplayMessage(cause, m) ?? m(msg`Failed to read '${{ name }}'.`);
-    }
+export async function captureComposerMedia(input: {
+  readonly mode: ComposerCameraCaptureMode;
+  readonly existingCount: number;
+  readonly maxVideoBytes?: number;
+  readonly acceptSelection?: () => boolean;
+}): Promise<{
+  readonly attachments: ReadonlyArray<DraftComposerAttachment>;
+  readonly error: string | null;
+  readonly openSettings?: boolean;
+}> {
+  if (input.mode === "video" && input.maxVideoBytes === undefined) {
+    return {
+      attachments: [],
+      error: m(msg("Video attachments are unavailable here.")),
+    };
   }
 
-  return {
-    attachments,
-    error,
-  };
+  const remainingSlots = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - input.existingCount;
+  if (remainingSlots <= 0) {
+    return {
+      attachments: [],
+      error: m(
+        msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`,
+      ),
+    };
+  }
+
+  if (await isCameraHardwareUnavailable()) {
+    return {
+      attachments: [],
+      error: m(msg("Camera is unavailable on this device.")),
+    };
+  }
+
+  let imagePicker: Awaited<ReturnType<typeof loadImagePicker>>;
+  try {
+    imagePicker = await loadImagePicker("camera");
+  } catch (error) {
+    return {
+      attachments: [],
+      error: errorDisplayMessage(error, m) ?? m(msg("The camera is unavailable right now.")),
+    };
+  }
+
+  const endHandoff = beginForegroundHandoff();
+  let result: Awaited<ReturnType<typeof imagePicker.launchCameraAsync>>;
+  try {
+    const existingPermission = await imagePicker.getCameraPermissionsAsync();
+    if (!existingPermission.granted) {
+      if (!existingPermission.canAskAgain) {
+        return {
+          attachments: [],
+          error: m(msg("Camera access is denied. Enable it in Settings to take photos or videos.")),
+          openSettings: true,
+        };
+      }
+      const requestedPermission = await imagePicker.requestCameraPermissionsAsync();
+      if (!requestedPermission.granted) {
+        return {
+          attachments: [],
+          error: m(msg("Camera access is required to take photos or videos.")),
+        };
+      }
+    }
+
+    result = await imagePicker.launchCameraAsync({
+      mediaTypes: input.mode === "video" ? ["videos"] : ["images"],
+      base64: false,
+      quality: 1,
+    });
+  } catch (error) {
+    return {
+      attachments: [],
+      error: errorDisplayMessage(error, m) ?? m(msg("Could not open the camera.")),
+    };
+  } finally {
+    endHandoff();
+  }
+
+  if (result.canceled || input.acceptSelection?.() === false) {
+    if (!result.canceled && result.assets.length > 0) {
+      await removeTemporaryFiles(result.assets.map((asset) => asset.uri));
+    }
+    return {
+      attachments: [],
+      error: null,
+    };
+  }
+
+  return processImagePickerAssets({
+    assets: result.assets,
+    remainingSlots,
+    cleanupTemporaryFiles: true,
+    ...(input.maxVideoBytes !== undefined ? { maxVideoBytes: input.maxVideoBytes } : {}),
+  });
 }
 
 function mimeTypeFromUri(uri: string): string {

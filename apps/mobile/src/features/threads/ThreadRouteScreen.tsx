@@ -1419,6 +1419,7 @@ function ThreadRouteContent(
         onOpenConnectionEditor={handleOpenConnectionEditor}
         onChangeDraftMessage={composer.onChangeDraftMessage}
         onPickDraftMedia={composer.onPickDraftMedia}
+        onCaptureDraftCamera={composer.onCaptureDraftCamera}
         onPickDraftFiles={composer.onPickDraftFiles}
         onNativePasteImages={composer.onNativePasteImages}
         onNativePasteText={composer.onNativePasteText}
