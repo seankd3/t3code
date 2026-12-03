@@ -1752,6 +1752,20 @@ export function VoiceSettingsPanel() {
           />
         ) : null}
         <SettingsRow
+          {...setting("speech-direct-audio-input")}
+          title={gt`Send audio directly to model`}
+          description={gt`Skip transcription and attach voice recordings directly when the selected provider accepts audio input.`}
+          control={
+            <Switch
+              aria-label={gt`Send audio directly to model`}
+              checked={settings.speechDirectAudioInput}
+              onCheckedChange={(checked) =>
+                void updateClientSettings({ speechDirectAudioInput: checked })
+              }
+            />
+          }
+        />
+        <SettingsRow
           {...setting("speech-silence-filtering")}
           title={gt`Silence filtering`}
           description={

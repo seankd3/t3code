@@ -283,6 +283,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     setup: { canAuthenticate: true, canInstall: true },
     supportsConversationRollback: true,
     supportsTextGeneration: false,
+    supportsAudioInput: false,
     workspaceSnapshots: [],
   } satisfies ServerProviderDraft;
   const metadata = yield* SubscriptionRef.make<AntigravityProviderState>({
@@ -436,12 +437,15 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
                 skills: [],
                 workspaceSnapshots: [],
                 supportsTextGeneration: false,
+                supportsAudioInput: false,
               }
             : {}),
           ...(initialized !== undefined
             ? {
                 supportsTextGeneration:
                   supportsTextGeneration && draft.auth.status !== "unauthenticated",
+                supportsAudioInput:
+                  initialized.agentCapabilities?.promptCapabilities?.audio === true,
               }
             : {}),
           ...(message ? { message } : {}),
@@ -534,6 +538,8 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           }),
           supportedRuntimeModes,
           supportsTextGeneration,
+          supportsAudioInput:
+            started.initializeResult.agentCapabilities?.promptCapabilities?.audio === true,
           ...(cwd
             ? {
                 workspaceSnapshots: [

@@ -287,6 +287,7 @@ export const AcpRegistryProbeResult = Schema.Struct({
   modelOptionIds: Schema.optionalKey(
     Schema.Array(AcpRegistryProbeText).check(Schema.isMaxLength(16)),
   ),
+  supportsAudioInput: Schema.optionalKey(Schema.Boolean),
   sessionManagement: Schema.Struct({
     canList: Schema.Boolean,
     canLoad: Schema.Boolean,

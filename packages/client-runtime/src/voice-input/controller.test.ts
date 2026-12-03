@@ -914,4 +914,30 @@ describe("VoiceInputController", () => {
     expect(harness.recorder.record).not.toHaveBeenCalled();
     expect(harness.controller.currentState.error).toContain("background");
   });
+
+  it("delivers recorded audio directly when attachAudio is provided, skipping transcription and post-processing", async () => {
+    const attachAudio = vi.fn(async () => undefined);
+    const transcribe = vi.fn(async () => "should not run");
+    const postProcess = vi.fn(async () => "should not run");
+    const harness = createHarness({
+      postProcess,
+      getTranscriber: () => ({
+        prepare: async () => ({
+          locale: "auto",
+          transcribe,
+          attachAudio,
+        }),
+      }),
+    });
+
+    await harness.controller.start();
+    await harness.controller.stop();
+
+    expect(attachAudio).toHaveBeenCalledWith("file:///voice.m4a", expect.anything());
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(postProcess).not.toHaveBeenCalled();
+    expect(harness.commits).toEqual([]);
+    expect(harness.controller.currentState.phase).toBe("idle");
+    expect(harness.deleted).toEqual(["file:///voice.m4a"]);
+  });
 });

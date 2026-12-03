@@ -13,6 +13,23 @@ import { msg } from "gt-react";
 import { m } from "../i18n/messages";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
+const DIRECT_AUDIO_BITRATE_BPS = 24_000;
+const COMPRESSED_DIRECT_AUDIO_FORMATS = [
+  { recorderMimeType: "audio/ogg;codecs=opus", blobMimeType: "audio/ogg" },
+  { recorderMimeType: "audio/webm;codecs=opus", blobMimeType: "audio/webm" },
+  { recorderMimeType: "audio/mp4", blobMimeType: "audio/mp4" },
+] as const;
+
+function pickCompressedDirectAudioFormat() {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return null;
+  }
+  return (
+    COMPRESSED_DIRECT_AUDIO_FORMATS.find((format) =>
+      MediaRecorder.isTypeSupported(format.recorderMimeType),
+    ) ?? null
+  );
+}
 
 type PreparedBrowserTranscription = PreparedVoiceTranscription & {
   readonly streaming?: VoiceStreamingSession & { readonly feed: (pcm: Float32Array) => void };
@@ -29,10 +46,17 @@ export function createBrowserPcmCapture(
     options: VoiceTranscriptionOptions,
     canStream: () => boolean,
   ) => Promise<PreparedBrowserTranscription>,
+  captureOptions?: { readonly directAudio?: boolean },
 ) {
   let stream: MediaStream | undefined;
   let recordingUri: string | null = null;
   let chunks: Float32Array<ArrayBuffer>[] = [];
+  let mediaRecorder: MediaRecorder | undefined;
+  let mediaChunks: Blob[] = [];
+  let mediaBlobMimeType: string | undefined;
+  let mediaStopped:
+    | { readonly resolve: () => void; readonly reject: (error: Error) => void }
+    | undefined;
   let audioContext: AudioContext | undefined;
   let worklet: AudioWorkletNode | undefined;
   let durationTimer: ReturnType<typeof setTimeout> | undefined;
@@ -46,6 +70,23 @@ export function createBrowserPcmCapture(
   const cleanupCapture = () => {
     if (durationTimer) clearTimeout(durationTimer);
     durationTimer = undefined;
+    if (mediaRecorder) {
+      mediaRecorder.ondataavailable = null;
+      mediaRecorder.onstop = null;
+      mediaRecorder.onerror = null;
+      if (mediaRecorder.state !== "inactive") {
+        try {
+          mediaRecorder.stop();
+        } catch {
+          // Ignore stop errors while tearing down an aborted or disconnected stream.
+        }
+      }
+      mediaRecorder = undefined;
+    }
+    mediaStopped?.resolve();
+    mediaStopped = undefined;
+    mediaChunks = [];
+    mediaBlobMimeType = undefined;
     worklet?.disconnect();
     worklet?.port.close();
     worklet = undefined;
@@ -120,7 +161,7 @@ export function createBrowserPcmCapture(
             return;
           }
           if (feed) feed(data);
-          else chunks.push(data);
+          else if (!mediaRecorder) chunks.push(data);
         };
         node.onprocessorerror = () => {
           stopped?.reject(new Error(m(msg("Microphone processing failed."))));
@@ -139,6 +180,32 @@ export function createBrowserPcmCapture(
         node.connect(context.destination);
         await context.resume();
         captureSignal.throwIfAborted();
+        if (captureOptions?.directAudio) {
+          const format = pickCompressedDirectAudioFormat();
+          if (format) {
+            try {
+              const compressed = new MediaRecorder(captured, {
+                mimeType: format.recorderMimeType,
+                audioBitsPerSecond: DIRECT_AUDIO_BITRATE_BPS,
+              });
+              mediaChunks = [];
+              mediaBlobMimeType = format.blobMimeType;
+              compressed.ondataavailable = (event) => {
+                if (event.data.size > 0) mediaChunks.push(event.data);
+              };
+              compressed.onstop = () => {
+                mediaStopped?.resolve();
+              };
+              compressed.onerror = () => {
+                mediaStopped?.reject(new Error(m(msg("Microphone processing failed."))));
+              };
+              mediaRecorder = compressed;
+            } catch {
+              mediaRecorder = undefined;
+              mediaBlobMimeType = undefined;
+            }
+          }
+        }
       } catch (error) {
         cleanupCapture();
         throw error;
@@ -147,6 +214,9 @@ export function createBrowserPcmCapture(
     record: ({ forDuration }) => {
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- AudioWorklet MessagePorts do not accept a target origin
       worklet?.port.postMessage("start");
+      if (mediaRecorder && mediaRecorder.state === "inactive") {
+        mediaRecorder.start();
+      }
       durationTimer = setTimeout(input.onDurationLimit, forDuration * 1_000);
     },
     stop: async () => {
@@ -158,15 +228,27 @@ export function createBrowserPcmCapture(
       const pending = new Promise<void>((resolve, reject) => {
         stopped = { resolve, reject };
       });
-      const timeout = setTimeout(
-        () => stopped?.reject(new Error(m(msg("Microphone capture did not stop.")))),
-        5_000,
-      );
+      const activeMediaRecorder =
+        mediaRecorder && mediaRecorder.state !== "inactive" ? mediaRecorder : undefined;
+      const mediaPending = activeMediaRecorder
+        ? new Promise<void>((resolve, reject) => {
+            mediaStopped = { resolve, reject };
+          })
+        : Promise.resolve();
+      const timeout = setTimeout(() => {
+        const error = new Error(m(msg("Microphone capture did not stop.")));
+        stopped?.reject(error);
+        mediaStopped?.reject(error);
+      }, 5_000);
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- AudioWorklet MessagePorts do not accept a target origin
       worklet.port.postMessage("stop");
+      activeMediaRecorder?.stop();
       try {
-        await pending;
-        if (!feed && chunks.length) {
+        await Promise.all([pending, mediaPending]);
+        if (mediaBlobMimeType && mediaChunks.length > 0) {
+          const blob = new Blob(mediaChunks, { type: mediaBlobMimeType });
+          recordingUri = URL.createObjectURL(blob);
+        } else if (!feed && chunks.length) {
           const blob = new Blob(chunks, { type: "application/octet-stream" });
           recordingUri = URL.createObjectURL(blob);
         }
@@ -225,6 +307,14 @@ export function createBrowserPcmCapture(
           get streaming() {
             return streaming;
           },
+          ...(captureOptions?.directAudio
+            ? {
+                async attachAudio(uri: string, transcriptionOptions: VoiceTranscriptionOptions) {
+                  const prepared = await pending;
+                  await prepared.attachAudio?.(uri, transcriptionOptions);
+                },
+              }
+            : {}),
           async transcribe(uri, transcriptionOptions) {
             const prepared = await pending;
             return prepared.transcribe(uri, transcriptionOptions);

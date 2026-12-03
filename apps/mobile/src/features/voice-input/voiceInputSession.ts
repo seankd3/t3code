@@ -20,6 +20,7 @@ export type VoiceInputTarget = {
   readonly label?: string;
   readonly readDraft: () => VoiceDraftSnapshot | null;
   readonly commitDraft: VoiceInputControllerDependencies["commitDraft"];
+  readonly attachAudio?: (uri: string) => Promise<void>;
 };
 
 export type VoiceInputSnapshot = {
@@ -105,6 +106,10 @@ export class VoiceInputSession {
 
   get label(): string | null {
     return this.target?.label ?? null;
+  }
+
+  get currentAttachAudio(): ((uri: string) => Promise<void>) | undefined {
+    return this.target?.attachAudio;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {

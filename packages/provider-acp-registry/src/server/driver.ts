@@ -324,6 +324,7 @@ function baseSnapshot(
             canDelete: input.probe.probe.sessionManagement.canDelete,
           },
           configurableProviders: input.probe.probe.sessionManagement.canConfigureProviders,
+          ...(input.probe.probe.supportsAudioInput === true ? { supportsAudioInput: true } : {}),
         }),
     slashCommands: input.probe?.slashCommands ?? [],
     skills: input.probe?.skills ?? [],

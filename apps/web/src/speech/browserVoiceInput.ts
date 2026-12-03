@@ -1,4 +1,8 @@
-import { cloudSpeechLanguages, effectiveSpeechLanguage } from "@t3tools/shared/speech";
+import {
+  cloudSpeechLanguages,
+  effectiveSpeechLanguage,
+  encodePcm16Wav,
+} from "@t3tools/shared/speech";
 import {
   requireCloudSpeechKey,
   transcribeCloudPcm,
@@ -215,4 +219,61 @@ export function createAppleSpeechVoiceInputPlatform(input: {
       },
     };
   });
+}
+
+const DIRECT_AUDIO_EXTENSION_BY_MIME_TYPE: Record<string, string> = {
+  "audio/ogg": "ogg",
+  "audio/webm": "webm",
+  "audio/mp4": "m4a",
+};
+
+/** Records microphone audio (Opus/AAC via MediaRecorder with WAV fallback) and attaches it directly to the composer. */
+export function createDirectAudioBrowserVoiceInputPlatform(input: {
+  readonly getMicrophoneId: () => string | Promise<string>;
+  readonly onLevel: (level: number) => void;
+  readonly onDurationLimit: () => void;
+  readonly onError: (message: string, code?: VoiceInputErrorCode) => void;
+  readonly onAttachAudio: (file: File) => void | Promise<void>;
+}) {
+  return createBrowserPcmCapture(
+    input,
+    async () => ({
+      locale: "auto",
+      transcribe: async () => "",
+      attachAudio: async (uri, { signal }) => {
+        const response = await fetch(uri, { signal });
+        const blob = await response.blob();
+        throwIfVoiceTranscriptionAborted(signal);
+        const mimeType = blob.type.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+        const compressedExtension = DIRECT_AUDIO_EXTENSION_BY_MIME_TYPE[mimeType];
+        const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
+        if (compressedExtension) {
+          if (blob.size === 0) {
+            throw new VoiceTranscriptionError({
+              code: "transcription-failed",
+              message: m(msg("No audio was recorded.")),
+            });
+          }
+          const file = new File([blob], `voice-note-${stamp}.${compressedExtension}`, {
+            type: mimeType,
+          });
+          await input.onAttachAudio(file);
+          return;
+        }
+        const buffer = await blob.arrayBuffer();
+        throwIfVoiceTranscriptionAborted(signal);
+        const samples = new Float32Array(buffer);
+        if (samples.length === 0) {
+          throw new VoiceTranscriptionError({
+            code: "transcription-failed",
+            message: m(msg("No audio was recorded.")),
+          });
+        }
+        const wav = encodePcm16Wav(samples, 16_000);
+        const file = new File([wav], `voice-note-${stamp}.wav`, { type: "audio/wav" });
+        await input.onAttachAudio(file);
+      },
+    }),
+    { directAudio: true },
+  );
 }

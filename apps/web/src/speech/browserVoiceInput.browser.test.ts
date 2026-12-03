@@ -14,6 +14,7 @@ import { createBrowserPcmCapture } from "./browserPcmCapture";
 import {
   createAppleSpeechVoiceInputPlatform,
   createBrowserVoiceInputPlatform,
+  createDirectAudioBrowserVoiceInputPlatform,
 } from "./browserVoiceInput";
 
 vi.mock("../connection/runtime", async () => {
@@ -350,3 +351,86 @@ it.each([
     );
   },
 );
+
+it("attaches compressed Opus audio via MediaRecorder when supported, and falls back to WAV otherwise", async () => {
+  using microphone = capture();
+  const attached: File[] = [];
+
+  {
+    const compressedBytes = new Uint8Array([0x4f, 0x67, 0x67, 0x53, 0x00, 0x02]);
+    using _mediaRecorder = stubGlobal(
+      "MediaRecorder",
+      class {
+        static isTypeSupported(mimeType: string) {
+          return mimeType === "audio/ogg;codecs=opus";
+        }
+        state: RecordingState = "inactive";
+        ondataavailable: ((event: { data: Blob }) => void) | null = null;
+        onstop: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        start() {
+          this.state = "recording";
+        }
+        stop() {
+          this.state = "inactive";
+          this.ondataavailable?.({ data: new Blob([compressedBytes], { type: "audio/ogg" }) });
+          this.onstop?.();
+        }
+      },
+    );
+    const platform = createDirectAudioBrowserVoiceInputPlatform({
+      getMicrophoneId: () => "",
+      onLevel() {},
+      onDurationLimit() {},
+      onError() {},
+      onAttachAudio: (file) => {
+        attached.push(file);
+      },
+    });
+    const abort = new AbortController();
+    const preparedDirect = await platform.transcriber.prepare({ signal: abort.signal });
+    await platform.recorder.prepareToRecordAsync(abort.signal);
+    platform.recorder.record({ forDuration: 60 });
+    microphone.feed(new Float32Array([0.25, -0.25]));
+    await platform.recorder.stop();
+    expect(platform.recorder.uri).toBeTruthy();
+    await preparedDirect.attachAudio?.(platform.recorder.uri!, { signal: abort.signal });
+    platform.deleteRecording(platform.recorder.uri!);
+  }
+
+  expect(attached).toHaveLength(1);
+  expect(attached[0]?.type).toBe("audio/ogg");
+  expect(attached[0]?.name).toMatch(/^voice-note-.*\.ogg$/);
+  expect(new Uint8Array(await attached[0]!.arrayBuffer())).toEqual(
+    new Uint8Array([0x4f, 0x67, 0x67, 0x53, 0x00, 0x02]),
+  );
+
+  {
+    using _noMediaRecorder = stubGlobal("MediaRecorder", undefined);
+    const platform = createDirectAudioBrowserVoiceInputPlatform({
+      getMicrophoneId: () => "",
+      onLevel() {},
+      onDurationLimit() {},
+      onError() {},
+      onAttachAudio: (file) => {
+        attached.push(file);
+      },
+    });
+    const abort = new AbortController();
+    const preparedDirect = await platform.transcriber.prepare({ signal: abort.signal });
+    await platform.recorder.prepareToRecordAsync(abort.signal);
+    platform.recorder.record({ forDuration: 60 });
+    microphone.feed(new Float32Array([0.5, -0.5, 0.25, -0.25]));
+    await platform.recorder.stop();
+    expect(platform.recorder.uri).toBeTruthy();
+    await preparedDirect.attachAudio?.(platform.recorder.uri!, { signal: abort.signal });
+    platform.deleteRecording(platform.recorder.uri!);
+  }
+
+  expect(attached).toHaveLength(2);
+  expect(attached[1]?.type).toBe("audio/wav");
+  expect(attached[1]?.name).toMatch(/^voice-note-.*\.wav$/);
+  expect(
+    new TextDecoder().decode(new Uint8Array(await attached[1]!.arrayBuffer()).slice(0, 4)),
+  ).toBe("RIFF");
+});

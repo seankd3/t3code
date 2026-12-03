@@ -2048,6 +2048,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isComposerApprovalState ||
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
+  const attachDirectAudioRef = useRef<((file: File) => Promise<void>) | null>(null);
+  const directAudioSupported =
+    selectedProviderStatus?.supportsAudioInput === true &&
+    supportsAttachmentUploads &&
+    fileStagingLimit !== null &&
+    questionAttachmentTarget === null;
   const speechInput = useEnvironmentSpeechInput({
     environmentId,
     projectId: activeProjectId,
@@ -2056,6 +2062,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     disabled: dictationDisabled,
     label: activeThread?.title ?? null,
     presented: !hiddenThread,
+    directAudio: {
+      supported: directAudioSupported,
+      onAttachAudio: async (file) => {
+        await attachDirectAudioRef.current?.(file);
+      },
+    },
     // A question's answer lives only in this composer, so only the thread draft outlives it.
     persistentDraft: questionAttachmentTarget
       ? undefined
@@ -3084,6 +3096,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (!inserted && sameDraft) focusComposer();
     });
   };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- exposes the attachment handler to the speech hook declared earlier in render
+  useLayoutEffect(() => {
+    attachDirectAudioRef.current = async (file: File) => {
+      const draftKey = attachmentTargetKeyRef.current;
+      const inserted = await addComposerAttachments([file]);
+      const sameDraft = composerMountedRef.current && attachmentTargetKeyRef.current === draftKey;
+      if (!inserted && sameDraft) focusComposer();
+    };
+  });
 
   const onComposerCommandKeyStable = useStableCallback(onComposerCommandKey);
   const isPathQueryActiveStable = useStableCallback(

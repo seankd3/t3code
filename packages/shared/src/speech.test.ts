@@ -10,6 +10,7 @@ import {
   chooseSetupSpeechModel,
   recommendSpeechModels,
   decodeSpeechPcmRequest,
+  encodePcm16Wav,
   encodeSpeechPcmRequest,
   resolveSpeechVocabulary,
   speechModelDownloadPercent,
@@ -365,5 +366,22 @@ describe("recommendSpeechModels", () => {
         "accelerated",
       ),
     ]).toEqual([["zero", "recommended"]]);
+  });
+});
+
+describe("encodePcm16Wav", () => {
+  it("writes a 16-bit mono RIFF WAVE header and clamps out-of-range samples", () => {
+    const buffer = encodePcm16Wav(new Float32Array([-1.5, 0, 1.5]), 16_000);
+    const bytes = new Uint8Array(buffer);
+    const view = new DataView(buffer);
+
+    expect(new TextDecoder().decode(bytes.subarray(0, 4))).toBe("RIFF");
+    expect(new TextDecoder().decode(bytes.subarray(8, 12))).toBe("WAVE");
+    expect(view.getUint32(24, true)).toBe(16_000);
+    expect(view.getUint16(34, true)).toBe(16);
+    expect(view.getUint32(40, true)).toBe(6);
+    expect(view.getInt16(44, true)).toBe(-32768);
+    expect(view.getInt16(46, true)).toBe(0);
+    expect(view.getInt16(48, true)).toBe(32767);
   });
 });

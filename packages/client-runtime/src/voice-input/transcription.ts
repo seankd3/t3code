@@ -20,6 +20,11 @@ export type PreparedVoiceTranscription = {
    */
   readonly start?: (uri: string, options: VoiceTranscriptionOptions) => Promise<string | null>;
   readonly transcribe: (uri: string, options: VoiceTranscriptionOptions) => Promise<string>;
+  /**
+   * When present, skips transcription and delivers the recorded audio URI directly
+   * (for example as a native audio attachment to an audio-capable model).
+   */
+  readonly attachAudio?: (uri: string, options: VoiceTranscriptionOptions) => Promise<void>;
   /** Present when audio streams during capture; `finish` then replaces `transcribe`. */
   readonly streaming?: VoiceStreamingSession | undefined;
 };
