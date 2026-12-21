@@ -6725,6 +6725,7 @@
   "c239ef746faef305": "Usar T3 Code en otra app (MCP)",
   "c4a57796810f295b": "Abrir flujos de trabajo",
   "cb786d50180baabf": "Abrir uso",
+  "38c90d92076bdaac": "Mostrar la carga de las máquinas",
   "43bf8f748f083289": "Enfocar la siguiente área de trabajo",
   "b67bb846c01caafa": "Enfocar el área de trabajo anterior",
   "534ca1f3a56c84db": "Abrir ajustes",
@@ -7436,6 +7437,7 @@
       }
     ]
   ],
+  "7fa23be2dd3ae6e3": "Queda poca memoria",
   "2a4f4579de5fe8cc": [
     "Este entorno lo gestiona ",
     {
@@ -21479,6 +21481,7 @@
   "975137f883225ea8": "Solo se pueden añadir carpetas como proyectos",
   "b1334089f58d4000": "Suelta archivos en un hilo para adjuntarlos.",
   "ba96aa0a018ba351": "Suelta carpetas para añadir proyectos",
+  "e8124012314143a9": "Mostrar la carga de las máquinas",
   "8331636ba4228be0": [["agent"], " (compartido)"],
   "c153f5c952ec25fd": [["count"], " máquinas necesitan atención"],
   "dbf65348c52b51c2": [["count"], " máquinas tienen poca memoria"],
@@ -23206,6 +23209,15 @@
   "e8b1eff0331c7115": "Espera alta",
   "4c87b38125336ea7": "Espera moderada",
   "8c4d63afc3ec27fc": "Poco espacio en disco",
+  "c6648501e3fbc66c": "Disco sobrecargado",
+  "eea44b8655b23569": "El disco está ocupado",
+  "5bf286d29ee913a8": "CPU sobrecargada",
+  "75f5c5163e006d16": "La CPU está ocupada",
+  "e23d86267b8e3c36": "Esta máquina no informó de su carga.",
+  "7c014b79f165a014": "Leyendo la carga...",
+  "a4fd52206eca59a2": "Carga de las máquinas",
+  "872f54094c930f41": "Lo que usa cada máquina ahora y lo que la ralentiza.",
+  "f0f74a73193ebb25": "Agentes que más consumen",
   "efe351f7ec99eea8": "No se pudo leer esta respuesta.",
   "15dd6ee655517763": "No se pudo reanudar la lectura.",
   "f6b33f6c6ccc404d": "Acciones de selección",

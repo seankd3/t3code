@@ -6596,6 +6596,7 @@
   "c239ef746faef305": "Use T3 Code in another app (MCP)",
   "c4a57796810f295b": "Open workflows",
   "cb786d50180baabf": "Open usage",
+  "38c90d92076bdaac": "Show machine load",
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
   "534ca1f3a56c84db": "Open settings",
@@ -7302,6 +7303,7 @@
       }
     ]
   ],
+  "7fa23be2dd3ae6e3": "Memory is tight",
   "2a4f4579de5fe8cc": [
     "This environment is managed by ",
     {
@@ -21216,6 +21218,7 @@
   "975137f883225ea8": "Only folders can be added as projects",
   "b1334089f58d4000": "Drop files on a thread to attach them.",
   "ba96aa0a018ba351": "Drop folders to add projects",
+  "e8124012314143a9": "Show machine load",
   "8331636ba4228be0": [["agent"], " (shared)"],
   "c153f5c952ec25fd": [["count"], " machines need attention"],
   "dbf65348c52b51c2": [["count"], " machines are low on memory"],
@@ -22905,6 +22908,15 @@
   "e8b1eff0331c7115": "High wait time",
   "4c87b38125336ea7": "Elevated wait time",
   "8c4d63afc3ec27fc": "Running low on disk space",
+  "c6648501e3fbc66c": "Disk overloaded",
+  "eea44b8655b23569": "Disk is busy",
+  "5bf286d29ee913a8": "CPU overloaded",
+  "75f5c5163e006d16": "CPU is busy",
+  "e23d86267b8e3c36": "This machine did not report its load.",
+  "7c014b79f165a014": "Reading load...",
+  "a4fd52206eca59a2": "Machine load",
+  "872f54094c930f41": "What each machine is using now, and what is slowing it down.",
+  "f0f74a73193ebb25": "Heaviest agents",
   "efe351f7ec99eea8": "Could not read this response.",
   "15dd6ee655517763": "Could not resume speech.",
   "f6b33f6c6ccc404d": "Selection actions",

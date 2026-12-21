@@ -7462,6 +7462,7 @@
   "c239ef746faef305": "Użyj T3 Code w innej aplikacji (MCP)",
   "c4a57796810f295b": "Otwórz przepływy pracy",
   "cb786d50180baabf": "Otwórz użycie",
+  "38c90d92076bdaac": "Pokaż obciążenie maszyn",
   "43bf8f748f083289": "Przejdź do następnego obszaru workspace",
   "b67bb846c01caafa": "Przejdź do poprzedniego obszaru workspace",
   "534ca1f3a56c84db": "Otwórz ustawienia",
@@ -8197,6 +8198,7 @@
       }
     ]
   ],
+  "7fa23be2dd3ae6e3": "Pamięci zaczyna brakować",
   "2a4f4579de5fe8cc": [
     "To środowisko jest zarządzane przez ",
     {
@@ -23054,6 +23056,7 @@
   "975137f883225ea8": "Tylko foldery można dodawać jako projekty",
   "b1334089f58d4000": "Upuść pliki na wątek, aby je załączyć.",
   "ba96aa0a018ba351": "Upuść foldery, aby dodać projekty",
+  "e8124012314143a9": "Pokaż obciążenie maszyn",
   "8331636ba4228be0": [["agent"], " (współdzielony)"],
   "c153f5c952ec25fd": [
     [
@@ -24890,6 +24893,15 @@
   "e8b1eff0331c7115": "Długi czas oczekiwania",
   "4c87b38125336ea7": "Wydłużony czas oczekiwania",
   "8c4d63afc3ec27fc": "Mało miejsca na dysku",
+  "c6648501e3fbc66c": "Dysk przeciążony",
+  "eea44b8655b23569": "Dysk jest zajęty",
+  "5bf286d29ee913a8": "Procesor przeciążony",
+  "75f5c5163e006d16": "Procesor jest zajęty",
+  "e23d86267b8e3c36": "Ta maszyna nie zgłosiła swojego obciążenia.",
+  "7c014b79f165a014": "Odczytywanie obciążenia...",
+  "a4fd52206eca59a2": "Obciążenie maszyn",
+  "872f54094c930f41": "Co każda maszyna teraz wykorzystuje i co ją spowalnia.",
+  "f0f74a73193ebb25": "Najbardziej obciążające agenty",
   "efe351f7ec99eea8": "Nie udało się odczytać tej odpowiedzi.",
   "15dd6ee655517763": "Nie udało się wznowić mowy.",
   "f6b33f6c6ccc404d": "Działania na zaznaczeniu",

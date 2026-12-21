@@ -1,12 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { lazy, Suspense, useEffect } from "react";
 
+import { closeMachineLoadDialog, machineLoadDialogAtom } from "../state/machineLoadDialog";
 import { finishCustomSnooze, useCustomSnoozeRequest } from "./customSnoozeDialogStore";
 import { DialogWindow } from "./DialogWindow";
 import { mcpAppDialogRequestAtom } from "./mcp/useInAnotherAppDialogStore";
 
 const LazyCustomSnoozeDialog = lazy(() =>
   import("./CustomSnoozeDialog").then((module) => ({ default: module.CustomSnoozeDialog })),
+);
+const LazyMachineLoadDialog = lazy(() =>
+  import("./MachineLoadDialog").then((module) => ({ default: module.MachineLoadDialog })),
 );
 const LazyUseInAnotherAppDialog = lazy(() =>
   import("./mcp/UseInAnotherAppDialog").then((module) => ({
@@ -36,5 +40,17 @@ export function UseInAnotherAppDialogHost() {
     <Suspense fallback={null}>
       <LazyUseInAnotherAppDialog requested={request.environmentId} />
     </Suspense>
+  );
+}
+
+export function MachineLoadDialogHost() {
+  const request = useAtomValue(machineLoadDialogAtom);
+  if (request === null) return null;
+  return (
+    <DialogWindow key={request.id} onWindowClosed={closeMachineLoadDialog}>
+      <Suspense fallback={null}>
+        <LazyMachineLoadDialog />
+      </Suspense>
+    </DialogWindow>
   );
 }

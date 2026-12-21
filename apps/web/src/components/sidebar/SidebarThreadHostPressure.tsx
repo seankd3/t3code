@@ -9,7 +9,7 @@ import { useGT } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
-import { hostPressureAgentUsage } from "./SidebarHostPressureWarning";
+import { hostPressureAgentUsage } from "./HostPressureAgentList";
 
 /** Selects primitives and the server's own agent object, so only culprit rows re-render. */
 function useThreadHostPressureNote(environmentId: EnvironmentId, threadId: ThreadId) {

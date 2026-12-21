@@ -6669,6 +6669,7 @@
   "c239ef746faef305": "Använd T3 Code i en annan app (MCP)",
   "c4a57796810f295b": "Öppna arbetsflöden",
   "cb786d50180baabf": "Öppna användning",
+  "38c90d92076bdaac": "Visa maskinbelastning",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
   "b67bb846c01caafa": "Fokusera föregående område i arbetsytan",
   "534ca1f3a56c84db": "Öppna inställningar",
@@ -7375,6 +7376,7 @@
       }
     ]
   ],
+  "7fa23be2dd3ae6e3": "Minnet börjar ta slut",
   "2a4f4579de5fe8cc": [
     "Den här miljön hanteras av ",
     {
@@ -21372,6 +21374,7 @@
   "975137f883225ea8": "Endast mappar kan läggas till som projekt",
   "b1334089f58d4000": "Släpp filer på en tråd för att bifoga dem.",
   "ba96aa0a018ba351": "Släpp mappar för att lägga till projekt",
+  "e8124012314143a9": "Visa maskinbelastning",
   "8331636ba4228be0": [["agent"], " (delad)"],
   "c153f5c952ec25fd": [["count"], " datorer behöver uppmärksamhet"],
   "dbf65348c52b51c2": [["count"], " datorer har ont om minne"],
@@ -23043,6 +23046,15 @@
   "e8b1eff0331c7115": "Lång väntetid",
   "4c87b38125336ea7": "Förhöjd väntetid",
   "8c4d63afc3ec27fc": "Ont om diskutrymme",
+  "c6648501e3fbc66c": "Disken är överbelastad",
+  "eea44b8655b23569": "Disken är upptagen",
+  "5bf286d29ee913a8": "Processorn är överbelastad",
+  "75f5c5163e006d16": "Processorn är upptagen",
+  "e23d86267b8e3c36": "Den här maskinen rapporterade inte sin belastning.",
+  "7c014b79f165a014": "Läser belastning...",
+  "a4fd52206eca59a2": "Maskinbelastning",
+  "872f54094c930f41": "Vad varje maskin använder just nu och vad som gör den långsam.",
+  "f0f74a73193ebb25": "Agenter som använder mest",
   "efe351f7ec99eea8": "Det gick inte att läsa upp det här svaret.",
   "15dd6ee655517763": "Det gick inte att återuppta uppläsningen.",
   "f6b33f6c6ccc404d": "Åtgärder för markering",

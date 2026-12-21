@@ -6732,6 +6732,7 @@
   "c239ef746faef305": "Usar o T3 Code em outro app (MCP)",
   "c4a57796810f295b": "Abrir workflows",
   "cb786d50180baabf": "Abrir uso",
+  "38c90d92076bdaac": "Mostrar a carga das máquinas",
   "43bf8f748f083289": "Focar a próxima área do workspace",
   "b67bb846c01caafa": "Focar a área anterior do workspace",
   "534ca1f3a56c84db": "Abrir configurações",
@@ -7436,6 +7437,7 @@
       }
     ]
   ],
+  "7fa23be2dd3ae6e3": "A memória está ficando escassa",
   "2a4f4579de5fe8cc": [
     "Este ambiente é gerenciado por ",
     {
@@ -21508,6 +21510,7 @@
   "975137f883225ea8": "Só pastas podem ser adicionadas como projetos",
   "b1334089f58d4000": "Solte arquivos em uma thread para anexá-los.",
   "ba96aa0a018ba351": "Solte pastas para adicionar projetos",
+  "e8124012314143a9": "Mostrar a carga das máquinas",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
   "c153f5c952ec25fd": [["count"], " máquinas precisam de atenção"],
   "dbf65348c52b51c2": [["count"], " máquinas estão com pouca memória"],
@@ -23215,6 +23218,15 @@
   "e8b1eff0331c7115": "Espera alta",
   "4c87b38125336ea7": "Espera moderada",
   "8c4d63afc3ec27fc": "Pouco espaço em disco",
+  "c6648501e3fbc66c": "Disco sobrecarregado",
+  "eea44b8655b23569": "O disco está ocupado",
+  "5bf286d29ee913a8": "CPU sobrecarregada",
+  "75f5c5163e006d16": "A CPU está ocupada",
+  "e23d86267b8e3c36": "Esta máquina não informou sua carga.",
+  "7c014b79f165a014": "Lendo a carga...",
+  "a4fd52206eca59a2": "Carga das máquinas",
+  "872f54094c930f41": "O que cada máquina está usando agora e o que a deixa lenta.",
+  "f0f74a73193ebb25": "Agentes que mais consomem",
   "efe351f7ec99eea8": "Não foi possível ler esta resposta.",
   "15dd6ee655517763": "Não foi possível retomar a leitura.",
   "f6b33f6c6ccc404d": "Ações da seleção",
