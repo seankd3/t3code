@@ -6773,6 +6773,7 @@
   "c239ef746faef305": "Utiliser T3 Code dans une autre app (MCP)",
   "c4a57796810f295b": "Ouvrir les workflows",
   "cb786d50180baabf": "Ouvrir l’utilisation",
+  "38c90d92076bdaac": "Afficher la charge des machines",
   "43bf8f748f083289": "Activer la zone de travail suivante",
   "b67bb846c01caafa": "Activer la zone de travail précédente",
   "534ca1f3a56c84db": "Ouvrir les paramètres",
@@ -7483,6 +7484,7 @@
       }
     ]
   ],
+  "7fa23be2dd3ae6e3": "La mémoire se fait rare",
   "2a4f4579de5fe8cc": [
     "Cet environnement est géré par ",
     {
@@ -21600,6 +21602,7 @@
   "975137f883225ea8": "Seuls des dossiers peuvent être ajoutés comme projets",
   "b1334089f58d4000": "Déposez des fichiers sur un fil pour les joindre.",
   "ba96aa0a018ba351": "Déposez des dossiers pour ajouter des projets",
+  "e8124012314143a9": "Afficher la charge des machines",
   "8331636ba4228be0": [["agent"], " (partagé)"],
   "c153f5c952ec25fd": [["count"], " machines demandent votre attention"],
   "dbf65348c52b51c2": [["count"], " machines manquent de mémoire"],
@@ -23314,6 +23317,15 @@
   "e8b1eff0331c7115": "Attente importante",
   "4c87b38125336ea7": "Attente modérée",
   "8c4d63afc3ec27fc": "Espace disque faible",
+  "c6648501e3fbc66c": "Disque surchargé",
+  "eea44b8655b23569": "Le disque est très sollicité",
+  "5bf286d29ee913a8": "CPU surchargé",
+  "75f5c5163e006d16": "Le CPU est très sollicité",
+  "e23d86267b8e3c36": "Cette machine n’a pas communiqué sa charge.",
+  "7c014b79f165a014": "Lecture de la charge...",
+  "a4fd52206eca59a2": "Charge des machines",
+  "872f54094c930f41": "Ce que chaque machine utilise en ce moment et ce qui la ralentit.",
+  "f0f74a73193ebb25": "Agents les plus gourmands",
   "efe351f7ec99eea8": "Impossible de lire cette réponse.",
   "15dd6ee655517763": "Impossible de reprendre la lecture.",
   "f6b33f6c6ccc404d": "Actions sur la sélection",

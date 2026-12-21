@@ -74,6 +74,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  GaugeIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -283,6 +284,7 @@ import {
   CommandPaletteVirtualizedResults,
   scrollCommandPaletteRowIntoView,
 } from "./CommandPaletteResults";
+import { openMachineLoadDialog } from "../state/machineLoadDialog";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
@@ -2126,6 +2128,27 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:machine-load",
+    searchTerms: [
+      "machine",
+      "load",
+      "resources",
+      "cpu",
+      "memory",
+      "ram",
+      "disk",
+      "overloaded",
+      "environments",
+    ],
+    title: gt`Show machine load`,
+    icon: <GaugeIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      openMachineLoadDialog();
     },
   });
 

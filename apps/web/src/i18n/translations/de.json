@@ -6799,6 +6799,7 @@
   "c239ef746faef305": "T3 Code in einer anderen App verwenden (MCP)",
   "c4a57796810f295b": "Workflows öffnen",
   "cb786d50180baabf": "Nutzung öffnen",
+  "38c90d92076bdaac": "Maschinenauslastung anzeigen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
   "b67bb846c01caafa": "Vorherigen Arbeitsbereich fokussieren",
   "534ca1f3a56c84db": "Einstellungen öffnen",
@@ -7503,6 +7504,7 @@
       }
     ]
   ],
+  "7fa23be2dd3ae6e3": "Arbeitsspeicher wird knapp",
   "2a4f4579de5fe8cc": [
     "Diese Umgebung wird von ",
     {
@@ -21572,6 +21574,7 @@
   "975137f883225ea8": "Nur Ordner können als Projekte hinzugefügt werden",
   "b1334089f58d4000": "Lege Dateien auf einem Thread ab, um sie anzuhängen.",
   "ba96aa0a018ba351": "Ordner ablegen, um Projekte hinzuzufügen",
+  "e8124012314143a9": "Maschinenauslastung anzeigen",
   "8331636ba4228be0": [["agent"], " (geteilt)"],
   "c153f5c952ec25fd": [["count"], " Rechner brauchen Aufmerksamkeit"],
   "dbf65348c52b51c2": [["count"], " Rechner haben wenig Arbeitsspeicher"],
@@ -23282,6 +23285,15 @@
   "e8b1eff0331c7115": "Hohe Wartezeit",
   "4c87b38125336ea7": "Erhöhte Wartezeit",
   "8c4d63afc3ec27fc": "Wenig Speicherplatz",
+  "c6648501e3fbc66c": "Festplatte überlastet",
+  "eea44b8655b23569": "Festplatte ist ausgelastet",
+  "5bf286d29ee913a8": "CPU überlastet",
+  "75f5c5163e006d16": "CPU ist ausgelastet",
+  "e23d86267b8e3c36": "Diese Maschine hat ihre Auslastung nicht gemeldet.",
+  "7c014b79f165a014": "Auslastung wird gelesen...",
+  "a4fd52206eca59a2": "Maschinenauslastung",
+  "872f54094c930f41": "Was jede Maschine gerade nutzt und was sie ausbremst.",
+  "f0f74a73193ebb25": "Agenten mit dem höchsten Verbrauch",
   "efe351f7ec99eea8": "Diese Antwort konnte nicht vorgelesen werden.",
   "15dd6ee655517763": "Wiedergabe konnte nicht fortgesetzt werden.",
   "f6b33f6c6ccc404d": "Auswahlaktionen",
